@@ -1,5 +1,5 @@
 ---
-title: Cutlass 学习笔记（六）SM90 GEMM TMA 算子
+title: Cutlass 学习笔记（七）SM90 GEMM TMA 算子
 date: 2025-09-02 12:00:00
 tags: [CUTLASS, GEMM]
 categories: [Cutlass 学习笔记, Cutlass]
