@@ -11,19 +11,19 @@ render:
 
 SM90 的 Cooperative 算子让两个 Consumer Warp Group 沿 M 维切分同一个 output tile，每个 warp group 负责其中一半的 M 行，各自累加、共同凑出一份 256 线程的 TiledMma。它和 Pingpong 版本的主要区别在于两个 Consumer 同步读到同一个 pipeline position、协作完成同一个 tile，因此不再需要 MathWarpGroupOrderBarrier，两个 warp group 也可以在 epilogue 阶段分担同一 tile 的搬运。
 
-下面按算子调用方式、Kernel 层逐行实现、CollectiveMainloop 与 CollectiveEpilogue、流水线时序的顺序展开，源码对应 [sm90_gemm_tma_warpspecialized_cooperative.hpp](https://github.com/NVIDIA/cutlass/blob/v4.5.0/include/cutlass/gemm/kernel/sm90_gemm_tma_warpspecialized_cooperative.hpp)（CUTLASS 4.5.0）。
+下面按算子调用方式、Kernel 层逐行实现、CollectiveMainloop 与 CollectiveEpilogue、流水线时序的顺序展开，源码对应 [sm90_gemm_tma_warpspecialized_cooperative.hpp](https://github.com/NVIDIA/cutlass/blob/v4.5.0/include/cutlass/gemm/kernel/sm90_gemm_tma_warpspecialized_cooperative.hpp)。
 
 ## 1. 需要 Cooperative 的原因
 
 ### 1.1 Pingpong 的局限
 
-基础版和 Pingpong 版的实现分别在 sm90_gemm_tma_warpspecialized_analysis.md 和 sm90_gemm_tma_warpspecialized_pingpong_analysis.md 中剖析，本文的对比也以这两篇为参照。
+基础版和 Pingpong 版的实现分别在 sm90_gemm_tma_warpspecialized 和 sm90_gemm_tma_warpspecialized_pingpong 中分析，本文的对比也以这两篇为参照。
 
 Pingpong 让 2 个 Consumer 交替处理不同的 tile，一个做 MMA、另一个做 Epilogue。它的局限是每个 Consumer 只有 128 个线程（1 个 Warp Group），一整块 tile 的累加器全部压在这 128 个线程的寄存器上。tile 一大，累加器就放不下，所以 Pingpong 的 tile 尺寸受单 Warp Group 寄存器容量限制。
 
-累加器占用由 tile 面积（M×N）决定：一个 128×128 的 tile 配 float 累加器，平均到 128 个线程就是 128 个寄存器/线程，已经逼近上限；再想用 256×128 这种更大的 tile 就得靠两个 Warp Group 分摊。
+累加器占用由 tile 面积（M×N）决定：一个 128×128 的 tile 配 float 累加器，平均到 128 个线程就是 128 个寄存器/线程；而一个线程最多只能使用 256 个寄存器，所以再想用 256×128 这种更大的 tile 就得靠两个 Warp Group 分摊。
 
-### 1.2 Cooperative 的核心思想
+### 1.2 Cooperative 的思想
 
 Cooperative 的解决方案是让 2 个 Consumer Warp Group 沿 M 维切分同一个 tile：Consumer0 算上半部分 M 行，Consumer1 算下半部分，两者各自持有自己那半的累加器。合起来是一个 256 线程的 TiledMma，从这个意义上讲它相当于把"一个 Warp Group 的 tile"在 M 方向放大了一倍。
 
@@ -42,7 +42,7 @@ Consumer0+1: [MMA tile 0 (256 threads)] → [Epi tile 0] → [MMA tile 1 (256 th
 ### 1.3 Cooperative vs Pingpong 对比
 
 | 特性 | Pingpong | Cooperative |
-|------|----------|-------------|
+|:------:|:----------:|:-------------:|
 | Consumer 协作方式 | 交替处理不同 tile | 协作处理同一 tile，沿 M 维各切一半 |
 | 每 tile MMA 线程数 | 128（1 个 WG） | 256（2 个 WG） |
 | 累加器分布 | 1 个 WG 承担整个 tile | 2 个 WG 各承担一半 M 行 |
@@ -52,24 +52,18 @@ Consumer0+1: [MMA tile 0 (256 threads)] → [Epi tile 0] → [MMA tile 1 (256 th
 | TiledMma 线程数 | 128 | 256 |
 | Tile M 维要求 | 无特殊要求 | ≥ 128 |
 
-### 1.4 Cooperative 在结构上多出来的能力
 
-- M 方向的大 tile：单个 Warp Group 的寄存器装不下一整块累加器时，Cooperative 把累加器沿 M 维拆给两个 Warp Group，于是 256×N 这类更大的 M tile 在寄存器容量上成为可能。
-- StreamK 负载均衡：Cooperative 是 SM90 上支持 StreamK 调度的 warp-specialized kernel，Pingpong 不支持。
-
-### 1.5 前置知识回顾
+### 1.4 前置知识回顾
 
 本文假设读者已了解：
-- TMA、WGMMA、Cluster、PipelineTmaAsync、PipelineState（基础版博文中解释）
+- TMA、WGMMA、Cluster、PipelineTmaAsync、PipelineState（基础版文章中解释）
 - Warp Specialization 的 Producer/Consumer 模型
-- 寄存器重分配（Pingpong 版博文中解释）
+- 寄存器重分配（Pingpong 版文章中解释）
 - 持久化 TileScheduler
 
 ---
 
-## 2. 算子整体架构概览
-
-### 2.1 类层次关系
+## 2. 算子架构概览
 
 GemmUniversal 仍由四个模板参数拼成，Cooperative 只是在各段里换了具体类型：
 
@@ -82,8 +76,6 @@ GemmUniversal 仍由四个模板参数拼成，Cooperative 只是在各段里换
 
 Mainloop 的实现文件是 sm90_mma_tma_gmma_ss_warpspecialized.hpp，与基础版、Pingpong 共用同一份，差异全在模板参数 KernelTmaWarpSpecializedCooperative 上——它让 CollectiveBuilder 构造出沿 M 维切成两半的 256 线程 TiledMma。TileScheduler 除了普通的 PersistentTileSchedulerSm90，还可以选 StreamKScheduler 做跨 CTA 负载均衡。
 
-### 2.2 线程模型（384 线程）
-
 Cooperative 与 Pingpong 一样有 384 个线程，分成 3 个 warp group：一个 Producer 负责搬运，两个 Consumer 协作做同一个 tile 的 WGMMA。区别在于 Consumer 的 TiledMma 是 256 而不是 128。
 
 Producer warp group（thread 0-127，warp group 0）里只有部分 warp 干活，分工如下：
@@ -95,8 +87,6 @@ Producer warp group（thread 0-127，warp group 0）里只有部分 warp 干活�
 | Warp 2 | 64-95 | Epilogue 阶段 TMA Load C |
 | Warp 3 | 96-127 | Aux Load（可选） |
 
-Warp 1 在 kernel 源码里对应 Cluster Launch Control（CLC）驱动的动态持久化调度，但 CLC 是 SM100 及以上架构的指令，且 SM90 的 PersistentTileSchedulerSm90 里 IsDynamicPersistent = false，所以本文分析的 SM90 实现中这一分支不执行，Warp 1 实际闲置。这份 kernel 文件同时被 SM120 复用，那里调度器选择器会选出 PersistentTileSchedulerSm100 把该分支激活。
-
 两个 Consumer 各是一个完整的 warp group，各自是 256 线程 TiledMma 的一半：
 
 - Consumer0（thread 128-255，warp group 1）：用 tiled_mma.get_slice(0) 做 WGMMA，负责 M 的前一半行。
@@ -107,29 +97,9 @@ Warp 1 在 kernel 源码里对应 Cluster Launch Control（CLC）驱动的动态
 - Pingpong：TiledMma = 128 threads（1 个 WG），每个 Consumer 独立做 WGMMA，处理不同 tile。
 - Cooperative：TiledMma = 256 threads（2 个 WG），两个 Consumer 沿 M 切分，合作处理同一 tile。
 
-### 2.3 数据流向
-
-数据沿一条固定的链流动：
-
-1. Producer Warp 0 用 TMA 把 A、B 从全局内存搬进共享内存，落在 N 级流水线缓冲里。
-2. Consumer0 与 Consumer1 两个 warp group 共 256 个线程一起用 WGMMA 从 smem 读 sA、sB 做矩阵乘，各自累加结果的一部分到寄存器。
-3. 若启用 StreamK，跨 CTA 的部分累加器在这里做一次 fixup reduction，把 K 维分块计算的 partial 结果求和。
-4. epilogue 阶段，两个 Consumer 协作做融合计算（如 `D = alpha*AB + beta*C`），结果先写进 smem 的 sD，再由 Consumer 侧发 TMA store 写回全局内存的 D。
-
-gmem→smem 的搬运全交给 TMA 硬件，smem→寄存器的读取由 WGMMA 完成，中间没有线程用循环逐元素搬数据。
-
-### 2.4 与 Pingpong 的核心区别
-
-1. TiledMma = 256：size(TiledMma{}) = 256，沿 M 维由两个 WGMMA atom 拼成，两个 Warp Group 各切一半 M 行。
-2. 无 MathWarpGroupOrderBarrier：两个 Consumer 同时做同一 tile 的 MMA，不需要交替，也就不需要有序屏障。
-3. Pipeline advance ×1：两个 Consumer 从同一个 pipeline position 读取。
-4. 累加器 per-thread 减半：整块累加器被 M 维切成两份，每个 warp group 各抱一份而不是 256 线程平摊，因此能上更大的 M tile。
-
-此外 Cooperative 还可以搭配 StreamK 调度器做跨 CTA 的负载均衡，这部分不属于核心机制，本文只在涉及处点到为止。
-
 ---
 
-## 3. 如何使用这个算子
+## 3. 算子使用
 
 ### 3.1 通过 CollectiveBuilder 构建
 
@@ -153,7 +123,7 @@ using LayoutD = cutlass::layout::RowMajor;
 
 // === 2. 定义 Tile 和 Cluster 形状 ===
 // 注意：Cooperative 要求 TileShape M >= 128
-using TileShape    = cute::Shape<cute::Int<128>, cute::Int<128>, cute::Int<64>>;
+using TileShape    = cute::Shape<cute::Int<256>, cute::Int<128>, cute::Int<64>>;
 using ClusterShape = cute::Shape<cute::Int<2>,  cute::Int<1>,  cute::Int<1>>;
 
 // === 3. 选择 Cooperative 调度策略 ===
@@ -197,16 +167,9 @@ using GemmKernel = cutlass::gemm::kernel::GemmUniversal<
 
 using Gemm = cutlass::gemm::device::GemmUniversalAdapter<GemmKernel>;
 ```
-
-### 3.2 关键约束
-
-1. TileShape M 维 ≥ 128：Cooperative 要求 size<0>(TileShape{}) >= 128，因为 256 线程的 TiledMma 需要 M 维至少 128 才能合理分区
-2. TiledMma = 256：CollectiveBuilder 会自动选择 256 线程的 TiledMma
-3. StreamK 可选：可以使用 PersistentTileSchedulerSm90（普通持久化）或 StreamKScheduler（流式 K 负载均衡）
-
 ---
 
-## 4. Kernel 层与 Pingpong 的差异
+## 4. Kernel 分析
 
 Cooperative 的 kernel 骨架与 Pingpong 几乎逐行相同：角色定义、线程索引、TMA 描述符预取、pipeline 初始化、寄存器重分配、Producer 的三个 warp（A/B 加载、C 加载、Aux）以及两个 Consumer 的循环结构都是同一套。本文不再重复这些，只展开 Cooperative 独有的几处，其余请对照 Pingpong 那篇。
 
@@ -222,12 +185,6 @@ Cooperative 与 Pingpong 共用 sm90_mma_tma_gmma_ss_warpspecialized.hpp 作为 
 
 Pingpong 的 TiledMma 是 128 线程（1 个 warp group），Cooperative 是 256 线程（2 个 warp group）。这个数字决定了两件事：Consumer 的 pipeline 消费者数是 256（而不是 128），以及 kernel 里多出一个 mma_thread_idx。TiledMma 内部如何沿 M 维切成两个 warp group，是 Cooperative 的核心，留到第 5 节展开。
 
-```cpp
-  using LoadWarpOrderBarrier = cutlass::OrderedSequenceBarrier<1,2>;
-  // 没有 MathWarpGroupOrderBarrier
-```
-
-Pingpong 有一对 MathWarpGroupOrderBarrier 来强制两个 Consumer 交替。Cooperative 的两个 Consumer 同时做同一个 tile 的 MMA，天然同进同退，不需要有序屏障，所以只有 Mainloop 与 Epilogue 两个 load warp 之间的 LoadWarpOrderBarrier。
 
 ### 4.2 线程与寄存器配置
 
@@ -243,7 +200,7 @@ Pingpong 有一对 MathWarpGroupOrderBarrier 来强制两个 Consumer 交替。C
 
 总线程数仍是 384（256 MMA + 128 搬运），与 Pingpong 相同。区别在于累加器在 256 个线程间分摊而不是 128，所以每个线程的寄存器压力减半：128×128 float 的 tile 在 Cooperative 下是 (128·128/256)·(4/4) = 64 寄存器/线程，Pingpong 下则是 128。正是这个减半让更大的 M tile 成为可能。HeavyRegisterPressure 的判定与寄存器重分配（warpgroup_reg_dealloc/alloc）与 Pingpong 完全一致，不再赘述。
 
-### 4.3 operator() 中与 Pingpong 不同的几行
+### 4.3 operator()
 
 角色定义、TMA 描述符预取、Producer 三个 warp 的循环结构都与 Pingpong 相同，这里只列 Cooperative 独有的改动。
 
@@ -272,11 +229,9 @@ pipeline 的消费者数从 128 变成 256：两个 warp group 一起读同一�
 
 ---
 
-## 5. CollectiveMainloop —— TiledMma 沿 M 维切分
+## 5. CollectiveMainloop
 
 这是 Cooperative 区别于 Pingpong 的核心。Pingpong 的两个 Consumer 各自是独立的 128 线程 TiledMma，分别处理不同 tile；Cooperative 的两个 Consumer 拼成一个 256 线程 TiledMma，沿 M 维各切一半，共同处理同一个 tile。
-
-### 5.1 AtomLayout 决定切分维度
 
 CollectiveBuilder 在构造 TiledMma 时，用 AtomLayoutMNK 告诉 CuTe 这个 tiled MMA 由几个 MMA atom 拼成、沿哪个维度拼（sm90_gmma_builder.inl:255）：
 
@@ -294,8 +249,6 @@ CollectiveBuilder 在构造 TiledMma 时，用 AtomLayoutMNK 告诉 CuTe 这个 
 Layout<Shape<_2,_1,_1>> 表示在 (M, N, K) 三个方向分别放 2、1、1 个 MMA atom。也就是说 TiledMma 在 M 方向由两个 atom 拼成，N、K 方向各只有一个。Pingpong 是 Layout<Shape<_1,_1,_1>>，只有一个 atom。
 
 换一个角度看：ss_op_selector 选出的是一个 M=64 的 WGMMA atom，make_tiled_mma 用 AtomLayout <_2,_1,_1> 把它沿 M 铺两份，凑出 M=128 的 TiledMma。所以 Cooperative 的"256 线程"本质上是两个各管 64 行 M 的 WGMMA atom 并排。
-
-### 5.2 两个 Warp Group 各拿一半 M
 
 运行时，mma() 里用 warp_group_thread_layout 把每个 warp group 映射到 TiledMma 的一个 slice（sm90_mma_tma_gmma_ss_warpspecialized.hpp:447）：
 
@@ -319,7 +272,6 @@ warp_group_thread_layout 是 make_layout(Int<2>{}, Int<128>{})，即 (2, 128) �
 
 这解释了为什么累加器 per-thread 减半：整块 128×128 累加器被 M 维切成两份，两个 warp group 各抱一份，而不是 256 个线程平摊同一份。
 
-### 5.3 partition 与累加器
 
 ```cpp
   Tensor tCsA = thread_mma.partition_A(sA);   // (MMA,MMA_M,MMA_K,PIPE)
@@ -332,9 +284,7 @@ partition_A/B 用的是当前 warp group 的 slice，所以 tCsA 的 MMA_M 只�
 
 外层 kernel 给每个 warp group 分的 accumulators 是 partition_fragment_C(tiled_mma, take<0,2>(blk_shape))——注意这里用的是完整的 tiled_mma 而不是 thread_mma，得到的是一份覆盖整个 tile 的累加器 fragment；真正落到每个线程上的部分，由 mma 内部的 thread_mma slice 决定。两个 warp group 的线程各自持有自己那半 M 行的寄存器。
 
-### 5.4 load 与 pipeline 消费者数
-
-load 方法与 Pingpong 一字不差——Producer 不知道有几个 Consumer，只管往 pipeline 灌 A、B。真正的区别在消费者侧：num_consumers = 256，所以一个 stage 要等两个 warp group 共 256 个线程都调用 consumer_release 才回收。两个 warp group 同步读、同步释放，这正是"协作同一个 tile"在流水线层面的体现。
+load 方法与 Pingpong 一样——Producer 不知道有几个 Consumer，只管往 pipeline 灌 A、B。真正的区别在消费者侧：num_consumers = 256，所以一个 stage 要等两个 warp group 共 256 个线程都调用 consumer_release 才回收。两个 warp group 同步读、同步释放，这正是"协作同一个 tile"在流水线层面的体现。
 
 ---
 
@@ -342,7 +292,7 @@ load 方法与 Pingpong 一字不差——Producer 不知道有几个 Consumer�
 
 Epilogue 同样支持两个 warp group 协作同一个 tile。每个 warp group 用自己那半 M 行的 accumulators 做融合计算，写进 smem 的对应区域，再由 Consumer 侧发 TMA store。与 Pingpong 不同，这里没有两个 Consumer 交替做不同 tile epilogue 的问题——它们始终在同一 tile 上，只是负责不同的 M 行。
 
-fixup() 是为 StreamK 准备的跨 CTA 部分累加 reduction，普通持久化调度下是空操作，本文不展开。同理 compute_epilogue、reduction_subtile_idx、valid_warpgroup_in_work_tile、work_k_tile_count/start 这些字段都只服务 StreamK，走普通调度时都退化成恒定值，不必单独理解。
+fixup() 是为 StreamK 准备的跨 CTA 部分累加 reduction，普通持久化调度下是空操作，本文不展开。
 
 ---
 
@@ -374,11 +324,13 @@ fixup() 是为 StreamK 准备的跨 CTA 部分累加 reduction，普通持久化
 
 Cooperative 和 Pingpong 共用几乎全部 kernel 骨架，真正的区别只有一个：TiledMma 的 AtomLayout 沿 M 维放了两个 atom。由此衍生出全部差异——累加器沿 M 切成两半、两个 warp group 各抱一半、每线程寄存器压力减半因而能上更大的 M tile、两个 Consumer 读同一个 pipeline position 所以不需要有序屏障、也没有 Consumer1 的跳过逻辑。
 
-要把握 Cooperative，抓住 5.1 那行 Layout<Shape<_2,_1,_1>> 就够了：它在 M 方向放两个 WGMMA atom，剩下的都是这个选择的自然结果。它带来的结构能力是更大的 M tile 和 StreamK 支持。附录里有一组 H200 上的实测，可以看到公平配置下两者都以约 80% 的 MFU 跑满 tensor core，而大 M tile 下 Pingpong 因寄存器溢出而 Cooperative 仍能维持高吞吐。
+要把握 Cooperative，理解 5.1 那行 Layout<Shape<_2,_1,_1>> 就够了：它在 M 方向放两个 WGMMA atom，剩下的都是这个选择的自然结果。它带来的结构能力是更大的 M tile 和 StreamK 支持。附录里有一组 H200 上的实测，可以看到公平配置下两者都以约 80% 的 MFU 跑满 tensor core，而大 M tile 下 Pingpong 因寄存器溢出而 Cooperative 仍能维持高吞吐。
 
 ---
 
-## 附录 A 在 H200 上实测 Pingpong 与 Cooperative
+## 附录 A 
+
+在 H200 上实测 Pingpong 与 Cooperative。
 
 这一节用同一份代码在 H200 上实测，把结构差异如何体现在性能上量化出来。
 
@@ -388,21 +340,21 @@ Cooperative 和 Pingpong 共用几乎全部 kernel 骨架，真正的区别只�
 
 计时用 cudaEvent 包住连续 N 次 kernel 启动，取中位数，MFU 按 峰值 TFLOPS 折算。ncu 用来采集 tensor pipe 活跃占比、GMMA 指令数、local memory 访存等硬件计数器。
 
-有一个编译细节会显著影响结论：必须加 -DNDEBUG。CUTLASS 的 kernel 里有大量 assert，在未定义 NDEBUG 时这些断言会执行，而且对不同调度的拖累并不均匀（Pingpong 受害更重），测出来的绝对性能和两者比值都是失真的。加上 -DNDEBUG 后两者都回到正常水平，对比才有意义。
+有一个编译细节：必须加 -DNDEBUG。CUTLASS 的 kernel 里有大量 assert，在未定义 NDEBUG 时这些断言会执行，加上 -DNDEBUG 后两者都回到正常水平，对比才有意义。
 
-### A.2 公平配置下的对比
+### A.2 相同配置下的对比
 
 要让两者都是合法且高效的配置，用 tile 128×128×64、cluster 2×1×1（沿 M 做 2-SM 的 TMA multicast）。这个 tile 累加器能装进单个 Warp Group，两种调度都适用。problem 取 4096³：
 
 | 指标 | Pingpong | Cooperative |
-|------|----------|-------------|
+|:------:|:----------:|:-------------:|
 | TFLOPS | 788 | 752 |
 | MFU | 79.7% | 76.0% |
 | GMMA 指令总数 | 2,097,152 | 2,097,152 |
 | tensor pipe 活跃占比 | 91.5% | 87.1% |
 | 单次耗时 | 174 µs | 183 µs |
 
-几个要点：
+可以看到：
 
 - GMMA 指令总数完全一致（都是 2,097,152）。这直接印证了正文的说法：一个 tile 的 WGMMA 总量由 tile 和 K 决定，Cooperative 把累加器沿 M 拆成两个 atom 并不改变总指令数，只是把指令的组织和发射方式换了一种。
 - 两者都跑到约 80% MFU、tensor pipe 活跃度都在 87%–91%，说明在这个配置下两者的发射节奏都足以把 tensor core 喂到接近满载，绝对性能非常接近。
@@ -412,7 +364,7 @@ Cooperative 和 Pingpong 共用几乎全部 kernel 骨架，真正的区别只�
 把 tile 换成 256×128×64（M 方向翻倍）、cluster 1×1×1，矛盾就暴露出来了。这个 tile 的累加器面积是 128×128 的两倍，单个 Warp Group 的寄存器装不下。problem 取 8192³：
 
 | 指标 | Pingpong | Cooperative |
-|------|----------|-------------|
+|:------:|:----------:|:-------------:|
 | TFLOPS | 68 | 771 |
 | MFU | 6.9% | 77.9% |
 | 每线程寄存器 | 168 | 168 |
