@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（十六）SM90 Pipeline
 date: 2025-10-10 12:00:00
 tags: [CUTLASS, Pipeline, mbarrier, SM90]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS 4.5.0 中 SM90 流水线的实现，覆盖 mbarrier 屏障原语、PipelineState 状态机、token 两级等待，以及 PipelineTmaAsync、PipelineTmaStore、PipelineTransactionAsync、PipelineAsync、OrderedSequenceBarrier 等类的源码与协作方式。
 published: true
 render:

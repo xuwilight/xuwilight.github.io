@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（十五）SM90 Tile Scheduler
 date: 2025-10-08 12:00:00
 tags: [CUTLASS, TileScheduler, StreamK, GroupedGEMM, SM90]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS 4.5.0 SM90 持久化 Tile Scheduler 体系，涵盖调度器选择器、线性索引到 tile 坐标的 swizzle 光栅化映射、Stream-K 启发式分解与跨 CTA 归约，以及基于 warp 协作搜索的 Grouped GEMM 调度。
 published: true
 render:

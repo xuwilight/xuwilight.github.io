@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（十一）SM90 GEMM Array TMA WarpSpecialized Pingpong
 date: 2025-09-06 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 sm90_gemm_array_tma_warpspecialized_pingpong.hpp，讲解 Pingpong 双 Consumer 交替、Ptr-Array 与 Grouped GEMM 的调度方式，以及 device 端 TensorMap 运行时更新驱动的低延迟批量 GEMM。
 published: true
 render:

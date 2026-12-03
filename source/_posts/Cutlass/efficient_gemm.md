@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（四）Efficient GEMM
 date: 2025-08-18 12:00:00
 tags: [CUTLASS]
-categories: [Cutlass 学习笔记,Cutlass]
+categories: [Cutlass]
 description: 深入解析 CUTLASS GEMM 的分层结构，从线程块级、warp 级到指令级的分块策略与并行编程模型，并介绍尾声、软件流水线、线程块光栅化、分块归约和 Hopper warp 专用等优化手段。
 ---
 

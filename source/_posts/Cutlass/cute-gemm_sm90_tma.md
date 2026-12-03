@@ -2,7 +2,7 @@
 title: CuTe 学习笔记（十四）GEMM SM90 TMA
 date: 2025-04-25 18:00:00
 tags: [CUTLASS, CuTe]
-categories: [Cutlass 学习笔记, CuTe]
+categories: [CuTe]
 description: gemm_sm90_tma 用 TMA 由单线程一条指令搬完整个 tile、把 gmem→smem 搬运卸载给硬件，并用 mbarrier 做 producer/consumer 双向同步，写出真正重叠的异步流水。
 ---
 

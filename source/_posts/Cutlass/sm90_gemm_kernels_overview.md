@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（六）SM90 GEMM Kernel Overview
 date: 2025-09-01 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 梳理 CUTLASS 4.5.0 中 6 个 SM90 半精度 GEMM kernel 与 FP8 的两条 mainloop 路线，涵盖 Warp 特化、多 Consumer 策略、Ptr-Array 支持与 FP8 的 GmmaFP8Accumulation 提升机制。
 published: true
 render:

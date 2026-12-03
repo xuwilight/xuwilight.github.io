@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（三）Cutlass API 3.x
 date: 2025-08-17 12:00:00
 tags: [CUTLASS]
-categories: [Cutlass 学习笔记,Cutlass]
+categories: [Cutlass]
 description: 梳理 CUTLASS 3.0 的分层 GEMM 接口，涵盖 Device、Kernel、Collective 三层的类型、职责与组合方式，并简要介绍 Tiled MMA/Copy 与 Atom 两层。
 ---
 

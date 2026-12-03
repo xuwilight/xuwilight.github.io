@@ -2,7 +2,7 @@
 title: CuTe 学习笔记（六）CuTe tiledMMA
 date: 2025-03-23 18:00:00
 tags: [CUTLASS, CuTe]
-categories: [Cutlass 学习笔记, CuTe]
+categories: [CuTe]
 description: 剖析 CuTe 的 MMA 抽象五层结构 MMA Operation → MMA Traits → MMA Atom → TiledMMA → ThrMMA，从 PTX 指令封装一路到线程级分区，并以 SM80 warp MMA 和 SM90 WGMMA 为例说明布局的推导方式。
 published: true
 render:

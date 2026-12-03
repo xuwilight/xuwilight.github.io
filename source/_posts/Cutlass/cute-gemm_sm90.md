@@ -2,7 +2,7 @@
 title: CuTe 学习笔记（十三）GEMM SM90
 date: 2025-04-22 18:00:00
 tags: [CUTLASS, CuTe]
-categories: [Cutlass 学习笔记, CuTe]
+categories: [CuTe]
 description: gemm_sm90 用 Hopper 的 wgmma 指令做计算，A、B 直接从 shared memory 经 GMMA 描述符读取，配合 swizzle smem 布局和 warpgroup 同步机制。
 ---
 

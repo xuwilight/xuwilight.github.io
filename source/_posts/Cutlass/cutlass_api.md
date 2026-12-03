@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（二）Cutlass API
 date: 2025-08-16 12:00:00
 tags: [CUTLASS]
-categories: [Cutlass 学习笔记,Cutlass]
+categories: [Cutlass]
 description: 梳理 CUTLASS 2.x 的分层 GEMM 编程模型，涵盖 device、threadblock、warp、thread 与指令级 GEMM 的接口、概念与代码示例，并结合 SGEMM 例子追一遍 DefaultGemm 的实例化过程。
 ---
 

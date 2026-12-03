@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（八）SM90 GEMM TMA WarpSpecialized
 date: 2025-09-03 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS 的 sm90_gemm_tma_warpspecialized 算子，拆解 Producer/Consumer 分工、TMA 加载、WGMMA 计算与异步流水线的实现细节
 published: true
 render:

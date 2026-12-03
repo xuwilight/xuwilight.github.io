@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（九）SM90 GEMM TMA WarpSpecialized Pingpong
 date: 2025-09-04 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS SM90 Pingpong GEMM 算子，用两个 Consumer Warp Group 交替处理不同 tile，以 OrderedSequenceBarrier 协调 MMA 与 Epilogue 重叠，并配合 TMA 流水线与寄存器重分配。
 published: true
 render:

@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（十二）SM90 GEMM Array TMA WarpSpecialized Cooperative
 date: 2025-09-07 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 sm90_gemm_array_tma_warpspecialized_cooperative.hpp，讲解 256 线程双 Consumer 协作 WGMMA、Ptr-Array/Grouped GEMM 的跨 group 调度，以及 TensorMap 运行时更新，重点对比它与 Array Pingpong 的差异。
 published: true
 render:

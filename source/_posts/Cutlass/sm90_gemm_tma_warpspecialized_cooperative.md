@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（十）SM90 GEMM TMA WarpSpecialized Cooperative
 date: 2025-09-05 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS 4.5.0 中 256 线程协作的 SM90 TMA WarpSpecialized Cooperative GEMM 算子，重点讲双 Consumer Warp Group 如何沿 M 维切分同一个 output tile 并协作发出 WGMMA，以及它与 Pingpong 版的差异。
 published: true
 render:

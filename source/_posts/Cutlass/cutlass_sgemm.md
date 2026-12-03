@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（五）Cutlass SGEMM 代码分析
 date: 2025-08-19 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记,Cutlass]
+categories: [Cutlass]
 description: 用 DefaultGemmUniversal、DefaultMmaCore、MmaSimt 和 MmaPipelined 拆解 CUTLASS 的 SIMT SGEMM，从主机侧模板实例化一路下探到线程级蛇形 FFMA，并汇总几种 SGEMM 实现方式与常用优化手段。
 ---
 

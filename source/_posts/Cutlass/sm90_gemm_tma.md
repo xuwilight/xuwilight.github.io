@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（七）SM90 GEMM TMA 算子
 date: 2025-09-02 12:00:00
 tags: [CUTLASS, GEMM]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS 4.5.0 中的 sm90_gemm_tma 算子，讲解 TMA 异步加载、WGMMA 计算与非 warp 特化的流水线实现。
 published: true
 render:

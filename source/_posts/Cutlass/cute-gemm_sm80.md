@@ -2,7 +2,7 @@
 title: CuTe 学习笔记（十二）GEMM SM80
 date: 2025-04-20 18:00:00
 tags: [CUTLASS, CuTe]
-categories: [Cutlass 学习笔记, CuTe]
+categories: [CuTe]
 description: sgemm_sm80 用 cp.async 做异步拷贝、用 bP = 3 的多级 shared memory 环形流水重叠搬运与计算；half 版本还引入 mma.sync、ldmatrix 和 swizzle，第一次用上 Tensor Core。
 ---
 

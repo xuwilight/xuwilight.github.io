@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（十三）SM90 FP8 per-tensor 算子
 date: 2025-09-08 12:00:00
 tags: [CUTLASS, FP8, GEMM, SM90]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS Sm90 FP8 GEMM 的 per-tensor 路线，从 float8 编码与 cvt.satfinite 量化讲到 sm90_mma_tma_gmma_ss_warpspecialized_fp8.hpp 的 mma、GmmaFP8Accumulation 的临时累加器与定期提升、两种 warp-specialized kernel 受 promote 的影响，以及 epilogue 的反量化与 amax 统计。
 published: true
 render:

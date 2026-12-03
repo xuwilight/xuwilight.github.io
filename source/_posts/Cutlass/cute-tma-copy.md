@@ -2,7 +2,7 @@
 title: CuTe 学习笔记（九）TMA Copy 抽象
 date: 2025-03-26 18:00:00
 tags: [CUTLASS, CuTe]
-categories: [Cutlass 学习笔记, CuTe]
+categories: [CuTe]
 description: 剖析 Hopper TMA 拷贝的四层实现，从描述符与 mbarrier、PTX 指令封装、swizzle 转换，到 Copy_Traits 特化与 make_tma_copy 的描述符构造，并梳理端到端的拷贝流程。
 published: true
 render:

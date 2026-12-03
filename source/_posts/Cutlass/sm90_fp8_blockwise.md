@@ -2,7 +2,7 @@
 title: Cutlass 学习笔记（十四）SM90 FP8 blockwise scaling 算子
 date: 2025-09-10 12:00:00
 tags: [CUTLASS, FP8, GEMM, SM90]
-categories: [Cutlass 学习笔记, Cutlass]
+categories: [Cutlass]
 description: 分析 CUTLASS SM90 FP8 GEMM 的 blockwise scaling 实现，从 scale 粒度与 promotion 间隔的换算、五条静态断言约束，到 Example 67 的配置、sm90_mma_tma_gmma_ss_warpspecialized_fp8_blockwise_scaling.hpp 的 load 双通道 scale 加载与 aux warp 分工、GmmaFP8Accumulation 的 scale_if_needed 乘加提升，以及 mma 内的 M 维分块和寄存器预算。
 published: true
 render:

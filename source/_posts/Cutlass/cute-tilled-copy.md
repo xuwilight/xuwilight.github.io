@@ -2,7 +2,7 @@
 title: CuTe 学习笔记（八）CuTe TiledCopy
 date: 2025-03-25 18:00:00
 tags: [CUTLASS, CuTe]
-categories: [Cutlass 学习笔记, CuTe]
+categories: [CuTe]
 description: 剖析 CuTe 的 Copy 抽象五层结构 Copy Operation → Copy Traits → Copy Atom → TiledCopy → ThrCopy，从最底层的 PTX 指令封装一路到线程级分区，并以 SM80 cp.async、SM75 ldmatrix、SM90 TMA 为例说明。
 published: true
 render:
