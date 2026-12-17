@@ -2,7 +2,7 @@
 title: CuTe 学习笔记（十六）SM100 GEMM (2) TMA Multicast
 date: 2026-12-10 18:00:00
 tags: [CUTLASS, CuTe, SM100]
-categories: [Cutlass 学习笔记, CuTe]
+categories: [CuTe]
 description: 分析 CUTLASS 教程 03_mma_tma_multicast_sm100.cu，把多个 CTA 组成 thread block cluster，用 TMA 多播让同一 M 行的 CTA 各搬一份 A 的 1/4 再互相广播拼成整块，并详解 cluster_layout_vmnk、tma_partition 的分区、多播掩码的位含义、屏障参与者计数以及 umma_arrive_multicast 的封装。
 published: true
 render:
